@@ -143,6 +143,12 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   only Content: the game reads maps/, chars/ and scene/ from its own folder. All 124 fixed paths the game opens
   match the files exactly, including letter case.
 
+- 2026-12-12: step 1 rerun from the user's package in a new Linux workspace (no .NET, no Docker daemon; NuGet and
+  dot.net blocked by its network settings). `prepare.sh` gave the same results as findings.md: 1129 entries
+  extracted, DishwasherGame.dll 1,253,376 bytes, the 4 banks verified (worst 25.3 dB, none under 25 dB, gain
+  -4.67 dB), the trailer as Theora/Vorbis, the refs report (258 external types, 49 XNA names not in FNA) and all
+  17 effect dumps. So the scripts reproduce from a clean checkout. Step 2 needs .NET: to run on the user's PC.
+
 ## What is next
 
 The orders in [CONTINUE.md](CONTINUE.md): the relink tool, the desktop prototype, the effects, the audio level, the
