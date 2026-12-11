@@ -5,21 +5,30 @@ repository and the game package. Everything done so far is in [findings.md](find
 [dishwasher-notes.md](dishwasher-notes.md); why the Renut/ReXGlue route was dropped is in
 [ultimate-base-compatibility-log.md](ultimate-base-compatibility-log.md).
 
-## Where it stopped (2026-12-11)
+## Where it stopped (2026-12-12)
 
-Done, in a cloud workspace with no .NET:
+Steps 1-4 and 6 are done; details in dishwasher-notes.md.
 
-- Route chosen: C. The game's .NET code runs on FNA, and on the Switch through terrabuilder-nx's Mono AOT toolchain.
-- Package unpacked and surveyed. The game is one IL-only XNA 3.1 assembly.
-- Content: FNA reads the textures as they are. The trailer is converted to `.ogv`. Every wave bank is rebuilt
-  from XMA to MS-ADPCM or PCM and verified entry by entry.
-- API survey: the full list of XNA 3.1 calls that need a bridge, and the Xbox Live parts that need stubs.
-- All 17 effects disassembled, with their parameter registers.
-- `scripts/prepare.sh` redoes all of this from the package in one command, and builds the game folder (`title/`).
-- Written but not compiled: the compatibility layer (`Xna31Compat`), the relinker (`XnaRelink`) and the desktop
-  launcher (`XnaLauncher`), with the expected rewrite counts in `tools/dishwasher/relink-expected.txt`.
+- Step 2: the tools build on .NET 9 offline; the relink is clean (310 rewrites, 0 unresolved).
+- Step 3: on desktop Linux the game reaches the title, menus, a level, and writes and reads saves. Two players, video
+  and audio by ear are not checked.
+- Step 4: the 17 effects are ported by translating the Xbox microcode (no fxc needed), checked on the CPU against the
+  original; not yet compared on screen with the 360.
+- Step 6: `dishwasher-nx.nro` is built (`scripts/build_switch.sh`, `tools/dishwasher/nx/build_nro.py`).
+- Open: step 5 (audio level, still -4.67 dB) and step 7 (hardware).
 
-Not started: everything that needs .NET, a Windows PC or a Switch.
+To rebuild from the package: `scripts/prepare.sh <PACKAGE> <WORK_DIR> <BASE_DIR>` (with FNA_SRC set), then
+`scripts/build_switch.sh <WORK_DIR> <FNA_DIR> <TERRABUILDER_DIR> <TOOLCHAIN_DIR> <OUT_DIR>` with the toolchain's .NET
+on PATH. The toolchain is terrabuilder-nx's release asset terrabuilder-toolchain-2026-11-01.tar.xz, unpacked.
+
+### Step 7 on the Switch
+
+1. Copy `<OUT_DIR>/sdcard/` to the SD card root: `switch/dishwasher-nx.nro`, `mono/dishwasher-nx.ini`,
+   `mono/etc/icudt77l.dat`.
+2. Start it in full-application mode (hold R while starting a game, then open the Homebrew Menu), not from the
+   album: applet mode has too little memory.
+3. The log is `sd:/mono/dishwasher-nx-log.txt`; saves are in `sd:/switch/dishwasher-nx/save/`. Send the log with any
+   failure.
 
 ## The orders
 

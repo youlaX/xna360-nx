@@ -149,7 +149,55 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   -4.67 dB), the trailer as Theora/Vorbis, the refs report (258 external types, 49 XNA names not in FNA) and all
   17 effect dumps. So the scripts reproduce from a clean checkout. Step 2 needs .NET: to run on the user's PC.
 
+- 2026-12-12: **step 2, the build and the relink.** The workspace has no NuGet access, but terrabuilder-nx's prebuilt
+  toolchain (a GitHub release asset, SHA-256 952ef74b...) carries a .NET 9.0.102 SDK and Mono.Cecil 0.11.5. The
+  projects now target net9.0 (the Switch runtime is .NET 9.0.3) and XnaRelink takes Cecil from the toolchain
+  (`-p:CecilDir`). Everything compiled on the first try. The relink matched all 10 expected counts (310 rewrites) and
+  listed 17 unresolved references: 16 were Get/Set/Address/.ctor of multi-dimensional arrays (the runtime provides
+  them; the check now looks at the element type instead) and one was XNA 3.1's `Color(byte,byte,byte,byte)`, which
+  4.0 dropped. Bytes are int32 on the IL stack and already in 0-255, so the call now goes to `Color(int,int,int,int)`
+  with the same stack, for newobj and in-place calls alike. Result: 0 unresolved, DishwasherGame.dll written.
+- 2026-12-12: **FNA.** FNA ee5f78d (26.12) built for net9.0. The toolchain's Switch FNA3D and FAudio are pinned
+  commits, not releases; every FNA3D (79) and FAudio (157) entry point FNA imports is exported by them, so this FNA
+  pairs with them. Switch changes in source (`tools/dishwasher/nx/fna-switch.patch`, after terrabuilder-nx's
+  FnaPatches): title root from `FNA_NX_TITLE_LOCATION`, a bound render target is unbound on dispose instead of
+  throwing, one FAudio device for XACT and SoundEffect when `FNA_SHARED_AUDIO=1`, SuppressGCTransition on the 16 hot
+  FNA3D calls. Terrabuilder's input latch hooks are left out (Terraria-specific); the Switch controller mapping comes
+  from its gamecontrollerdb.txt in RomFS, which FNA loads itself.
+- 2026-12-12: **step 3, desktop.** Native FNA3D, FAudio (SDL2) and Theorafile built from FNA's submodules against the
+  system SDL2 (headers from SDL's SDL2 branch). In Xvfb with Mesa llvmpipe the game reached FNA3D and then failed on
+  the first effect, as expected (Xbox effects). With the ported effects (step 4) it runs: the Ska logo, the autosave
+  notice, the title screen. Xvfb's MIT-SHM extension makes Mesa's present fail with BadDrawable: run Xvfb with
+  `-extension MIT-SHM`. To drive it without a pad, XnaLauncher has an optional scripted SDL virtual controller
+  (`XNALAUNCHER_PAD="30:start 36:a"`, ScriptedPad.cs, desktop only). With it: main menu, single player, story mode,
+  the intro caption and the first level, with the filter effects on screen. The game wrote `settings.sav` and
+  `data.sav` through the offline StorageDevice, and a restart read them without error.
+- 2026-12-12: **step 4, the effects, without fxc.** No HLSL compiler for D3D9 is reachable here (fxc is Windows-only;
+  vkd3d's sources are not on an allowed host), so the effects are ported from the Xbox microcode directly:
+  `xenos_to_ps3.py` translates the xenos_disasm text into ps_3_0 bytecode. Semantics come from ReXGlue's ucode.h.
+  Vector and scalar co-issue are computed into scratch registers before any write; ps (the previous scalar result)
+  and p0 live in temps; predicated instructions and the one forward `(!p0) jmp` (map) become `cmp` selects, so no
+  ps_3_0 predicates or branches are used; the two loops (burst, killburst) become `rep` with the loop constant read
+  from the shader blob (i31 = 7: 1 + 7 samples x 0.125). Literals c252-c255 move to c220-c223. `fx360.py` reads and
+  writes D3DX effect binaries following MojoShader's parser; `fx_port.py` keeps every parameter (types from the Xbox
+  constant table), technique and pass, maps the Xbox pixel-shader state 93 to the PC's 147, and writes the new XNB.
+  Checks: `xenos_ps3_check.py` runs the Xenos code and the ps_3_0 code on CPU interpreters with random inputs: 17/17
+  agree on 300 cases each. MojoShader (FNA3D's copy) parses all 17 effects and emits GLSL. Not compared on screen
+  with the 360 yet.
+- 2026-12-12: **step 6, the Switch build.** `tools/dishwasher/nx/build_nro.py` runs terrabuilder-nx's toolchain in
+  its devkitA64 image (pulled from Docker Hub; the pinned digest is the 20260219 tag). RomFS: the game folder without
+  desktop files, the .NET 9 framework and facades, CoreLib, gamecontrollerdb.txt. Launcher: terrabuilder-nx's
+  objects, with `main.c` made by `make_main.py` (its own `/mono/dishwasher-nx.ini`, so a Terraria build's
+  `/mono/config.ini` is untouched; entry DishwasherGame.dll; the cwd stays `romfs:/` because the game opens maps/,
+  chars/ and scene/ relative to it; saves to `sdmc:/switch/dishwasher-nx/save`), and Theorafile added: built for
+  AArch64 from FNA's lib/Theorafile, with a dlopen shim of its 13 `tf_` functions and a `libtheorafile` entry in
+  mono-nx's library table (the toolchain had none, and FNA needs it for the trailer). AOT: `compile_aot.py` and
+  PrepareAot are terrabuilder-nx's with the module list as arguments; the game's assembly name is `game`. LLVM for
+  the game and FNA. Link: terrabuilder-nx's link_nro.py, then elf2nro again with the game's own icon. Result:
+  `dishwasher-nx.nro`, 613,066,996 bytes, SHA-256 1867c4b9..., in `sdcard/` with `mono/dishwasher-nx.ini` and the
+  ICU data. Copied from terrabuilder-nx (provenance in each file's header): compile_aot.py, prepare_aot/, and
+  main.c by script; everything else is used from a checkout.
+
 ## What is next
 
-The orders in [CONTINUE.md](CONTINUE.md): the relink tool, the desktop prototype, the effects, the audio level, the
-Switch build, the hardware tests.
+Step 7, on hardware (docs/CONTINUE.md), and step 5, the audio level (still -4.67 dB).

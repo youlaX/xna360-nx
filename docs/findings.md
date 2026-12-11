@@ -1,4 +1,4 @@
-# Findings, 2026-12-11
+# Findings, 2026-12-11 (updated 2026-12-12)
 
 What the user's own package of The Dishwasher: Vampire Smile (XBLA, title 58410A21) holds and what each part needs to
 run on FNA. Every number here comes from `scripts/prepare.sh` and the tools in `tools/xna360`; run them again to check.
@@ -25,7 +25,7 @@ None of the game's files, code or data are in this repository.
 |---|---|---|---|
 | Textures | 394 (360 DXT5, 30 DXT1, 4 Color) | FNA reads Xbox (`x`) XNBs of version 4 (XNA 3.1) and byte-swaps Xbox textures (`X360TexUtil`). A DXT5 atlas decoded with only that swap is correct, so the data is linear (not tiled) | Nothing needed; XNBs are decompressed by `xnb_unpack` for the tools, FNA itself reads LZX |
 | Fonts | 3 SpriteFonts | Same readers in 3.1 and 4.0 | To check on the PC |
-| Effects | 17 | Not loadable: compiled for the Xenos GPU (big-endian D3D effects, `ps_3_0`, Xbox microcode). MojoShader needs D3D9 bytecode | Dumped (`fx_dump.py`); to rewrite as HLSL |
+| Effects | 17 | Not loadable: compiled for the Xenos GPU (big-endian D3D effects, `ps_3_0`, Xbox microcode). MojoShader needs D3D9 bytecode | Ported: each Xenos shader translated to `ps_3_0` (`xenos_to_ps3.py`), the effect rewritten little-endian with its parameters, technique and pass (`fx_port.py`); MojoShader loads all 17 |
 | Video | 1 WMV (61 s trailer) | FNA plays Theora and looks for a `.ogv` next to the `.wmv` | Converted (`wmv_to_ogv.py`) |
 | Audio | 4 wave banks, XACT 3 version 45, every entry XMA | FAudio reads Xbox (big-endian) banks of version 45, but decodes XMA only through Windows Media Foundation or GStreamer: not on the Switch | Rebuilt as little-endian banks (`xwb_to_adpcm.py`), checked (`xwb_verify.py`) |
 
@@ -115,3 +115,14 @@ last registers (c252-c255). Parameters per effect (from each shader's constant t
 
 Each is rewritten in HLSL from its dump, compiled for FNA (`fx_2_0`, with `fxc` on Windows), and loaded in place of
 the Xbox one: by a content override, or by a new XNB with the PC effect.
+
+## Port status (2026-12-12)
+
+| Part | Result |
+|---|---|
+| Build | Xna31Compat, XnaRelink and XnaLauncher compile on .NET 9 with no NuGet (the SDK and Mono.Cecil of terrabuilder-nx's toolchain) |
+| Relink | All 310 expected rewrites, 0 unresolved references (after two fixes: XNA 3.1's `Color(byte,byte,byte,byte)` and multi-dimensional array methods) |
+| Effects | 17/17 translated; each checked on the CPU against the original Xenos code (300 random cases each, every predicate and jump branch) and compiled by MojoShader to GLSL |
+| Desktop (Linux, Mesa llvmpipe, Xvfb, scripted pad) | Ska logo, title screen, main menu, single player, story intro, a level, saves written and read on restart |
+| Switch build | `dishwasher-nx.nro` (613 MB, content in RomFS): game 14,259/14,259 methods AOT (LLVM), FNA 20,222/20,274, Xna31Compat 7,768/7,769 |
+| Not yet tested | Anything on Switch hardware; two players; the trailer video; the audio level (still -4.67 dB) |

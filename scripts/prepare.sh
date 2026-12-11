@@ -15,6 +15,7 @@
 #                runtime, with every XNB decompressed, the wave banks rebuilt (MS-ADPCM/PCM) and the trailer as .ogv
 #                next to the .wmv. The relinked game, FNA and Xna31Compat go next to it (docs/CONTINUE.md)
 #   reports/     audio report, API survey (refs.md, refs.json), effect dumps (fx/*.md)
+#   fx-pc/       the 17 effects ported to ps_3_0 for FNA (also copied over title/Content/fx)
 set -eu
 PKG="$1"; W="$2"; BASE="${3:-}"
 T=$(cd "$(dirname "$0")/../tools/xna360" && pwd)
@@ -67,5 +68,10 @@ python3 -I "$T/cil_refs.py" "$W/assemblies/DishwasherGame.dll" --json "$W/report
 if [ -n "$BASE" ]; then
   "$T/xenos_disasm/build.sh" "$BASE" "$W/bin/xenos_disasm"
   python3 -I "$T/fx_dump.py" "$W/bin/xenos_disasm" "$W/reports/fx" "$W"/title/Content/fx/*.xnb
+  echo "== effects (Xenos -> ps_3_0, checked on the CPU against the original)"
+  python3 -I "$T/xenos_ps3_check.py" "$W/bin/xenos_disasm" "$W"/title/Content/fx/*.xnb
+  mkdir -p "$W/fx-pc"
+  python3 -I "$T/fx_port.py" "$W/bin/xenos_disasm" "$W/fx-pc" "$W"/title/Content/fx/*.xnb
+  cp "$W"/fx-pc/*.xnb "$W/title/Content/fx/"
 fi
 echo "done: $W"
