@@ -22,6 +22,7 @@ static class Program
 			string candidate = Path.Combine(dir, new AssemblyName(e.Name).Name + ".dll");
 			return File.Exists(candidate) ? Assembly.LoadFrom(candidate) : null;
 		};
+		ScriptedPad.StartFromEnvironment();   // desktop testing only (XNALAUNCHER_PAD)
 		var game = Assembly.LoadFrom(path);
 		var entry = game.EntryPoint ?? throw new InvalidOperationException(path + " has no entry point");
 		try

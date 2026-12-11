@@ -7,6 +7,8 @@
 // 2. Type references: GamerServices, Net and Storage, and the 3.1-only enums SpriteBlendMode and SaveStateMode ->
 //    Xna31Compat; Graphics.Color -> Microsoft.Xna.Framework.Color (moved in 4.0); the rest of XNA -> FNA.
 // 3. Calls: each 3.1-only call (Rules below) -> a static method of Xna31Compat.Bridge, instance first.
+// 3b. Signatures: XNA 3.1's Color(byte, byte, byte, byte) -> FNA's Color(int, int, int, int). Bytes are int32 on the IL
+//    stack and already in 0-255, so both newobj and in-place ctor calls keep their stack and their result.
 // 4. Checks: every member reference must resolve against FNA, Xna31Compat or the framework, and each rule's count must
 //    match the expected count (from tools/xna360/cil_refs.py); otherwise nothing is written and the exit code is 1.
 using System;
@@ -130,6 +132,22 @@ static class Program
 			site.Ins.Operand = module.ImportReference(site.Target);
 		}
 
+		// 3b. Color(byte x4) -> Color(int x4)
+		int colorCtors = 0;
+		var int32 = module.TypeSystem.Int32;
+		foreach (var type in module.GetTypes())
+			foreach (var method in type.Methods.Where(m => m.HasBody))
+				foreach (var ins in method.Body.Instructions)
+				{
+					if (!(ins.Operand is MethodReference mr) || mr.Name != ".ctor" || mr.DeclaringType.FullName != Xna + ".Color") continue;
+					if (mr.Parameters.Count != 4 || mr.Parameters.Any(p => p.ParameterType.FullName != "System.Byte")) continue;
+					var ctor = new MethodReference(".ctor", module.TypeSystem.Void, mr.DeclaringType) { HasThis = true };
+					for (int i = 0; i < 4; i++) ctor.Parameters.Add(new ParameterDefinition(int32));
+					ins.Operand = ctor;
+					colorCtors++;
+				}
+		Console.WriteLine($"{colorCtors} Color(byte,byte,byte,byte) calls -> Color(int,int,int,int)");
+
 		// 4. checks
 		bool ok = true;
 		foreach (var kv in counts)
@@ -146,6 +164,8 @@ static class Program
 		void Check(MemberReference r)
 		{
 			if (r == null || r is IMemberDefinition || r is GenericParameter || !seen.Add(r.FullName)) return;
+			// Get/Set/Address/.ctor of a multi-dimensional array are provided by the runtime: check the element type
+			if (r is MethodReference am && am.DeclaringType is ArrayType at) { Check(at.GetElementType()); return; }
 			try
 			{
 				object res = r is MethodReference m ? m.Resolve() : r is FieldReference f ? f.Resolve() :
