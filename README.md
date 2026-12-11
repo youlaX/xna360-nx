@@ -21,7 +21,7 @@ from your package and stays out of git.
 | Audio: XMA wave banks to MS-ADPCM/PCM | Done and verified |
 | API survey: XNA 3.1 bridges, Xbox Live stubs | Done |
 | Effects: 17 disassembled | Done; HLSL rewrites to do |
-| Relink tool, compat layer, stubs | Next ([orders](docs/CONTINUE.md)) |
+| Relink tool, compat layer, stubs, launcher | Written, not compiled yet ([orders](docs/CONTINUE.md)) |
 | Desktop prototype | To do |
 | Switch build and hardware tests | To do |
 
@@ -30,8 +30,9 @@ from your package and stays out of git.
 - `scripts/prepare.sh`: from your package to everything the port needs, in a work folder outside the repo.
 - `tools/xna360/`: tools for any XNA game on the Xbox 360 (package and XEX readers, the assembly out of its stub, an
   LZX XNB unpacker, XACT XMA-to-ADPCM conversion and verification, WMV to Theora, an API survey against FNA, a Xenos
-  effect disassembler).
-- `tools/dishwasher/`: parts for this game only (none yet).
+  effect disassembler), and three .NET projects: `Xna31Compat` (XNA 3.1 bridges and offline Xbox Live and storage),
+  `XnaRelink` (rewrites the game to target FNA and that layer) and `XnaLauncher` (runs it on desktop).
+- `tools/dishwasher/`: parts for this game only: the expected relink counts so far.
 - `docs/`: [notes](docs/dishwasher-notes.md), [findings](docs/findings.md), [next orders](docs/CONTINUE.md).
 
 ## Credits

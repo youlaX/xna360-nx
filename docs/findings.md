@@ -77,6 +77,20 @@ LeaderboardWriter 9, LocalNetworkGamer 33, packets, invites). Stubs: one signed-
 Guide calls that return at once (storage selector, message boxes, marketplace: the full game unlocked), achievements
 kept locally, no online sessions or leaderboards. FNA.NetStub (relinked by XnaToFna) is the starting point to check.
 
+### Paths and file names
+
+The game opens 124 fixed paths (content names and its own data files). All of them match the package's files
+exactly, including letter case, so a case-sensitive file system (Linux, the Switch's RomFS) finds them. A few names
+are built at run time (`gfx/chars/head` and a number, for example), so those are checked when the game runs.
+
+### How the game draws with effects
+
+In every method that uses an effect, the order is Effect.Begin, SpriteBatch.Begin (Deferred), EffectPass.Begin,
+draws, EffectPass.End, SpriteBatch.End, Effect.End. The draws reach the GPU at SpriteBatch.End, while the effect is
+still active. In FNA that is the effect argument of SpriteBatch.Begin, and that is how the bridge maps it.
+SpriteBlendMode values in the calls: AlphaBlend 51, Additive 30, None 9. Every render target uses 3.1's
+SurfaceFormat.Color (1).
+
 ## Effects
 
 17 pixel-shader-only effects for SpriteBatch, 9 to 83 lines of Xenos microcode each. Literal constants live in the

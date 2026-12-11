@@ -136,6 +136,13 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   - the API survey (`cil_refs.py`): the XNA 3.1 calls that need bridges, and the Xbox Live parts that need stubs;
   - the 17 effects disassembled (`xenos_disasm`, built from the base's sdk; `fx_dump.py`).
 
+- 2026-12-11: the compatibility layer, relinker and launcher written (not compiled; no .NET here). The stand-ins
+  cover every GamerServices, Net and Storage member the game references, by name, with the signatures from
+  `cil_refs.py`. The game drives local co-op through NetworkSession, so the offline Net runs a real local
+  session. XNA 3.1 AlphaBlend maps to FNA's NonPremultiplied. `prepare.sh` now builds the whole game folder, not
+  only Content: the game reads maps/, chars/ and scene/ from its own folder. All 124 fixed paths the game opens
+  match the files exactly, including letter case.
+
 ## What is next
 
 The orders in [CONTINUE.md](CONTINUE.md): the relink tool, the desktop prototype, the effects, the audio level, the

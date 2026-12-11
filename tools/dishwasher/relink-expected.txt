@@ -1,0 +1,11 @@
+# Calls XnaRelink must rewrite in DishwasherGame.dll (XBLA 58410A21), from tools/xna360/cil_refs.py on 2026-12-11.
+90 Microsoft.Xna.Framework.Graphics.SpriteBatch::Begin(Microsoft.Xna.Framework.Graphics.SpriteBlendMode)
+27 Microsoft.Xna.Framework.Graphics.SpriteBatch::Begin(Microsoft.Xna.Framework.Graphics.SpriteBlendMode,Microsoft.Xna.Framework.Graphics.SpriteSortMode,Microsoft.Xna.Framework.Graphics.SaveStateMode)
+19 Microsoft.Xna.Framework.Graphics.Effect::Begin()
+19 Microsoft.Xna.Framework.Graphics.Effect::End()
+19 Microsoft.Xna.Framework.Graphics.EffectPass::Begin()
+19 Microsoft.Xna.Framework.Graphics.EffectPass::End()
+45 Microsoft.Xna.Framework.Graphics.GraphicsDevice::SetRenderTarget(System.Int32,Microsoft.Xna.Framework.Graphics.RenderTarget2D)
+18 Microsoft.Xna.Framework.Graphics.RenderTarget2D::.ctor(Microsoft.Xna.Framework.Graphics.GraphicsDevice,System.Int32,System.Int32,System.Int32,Microsoft.Xna.Framework.Graphics.SurfaceFormat)
+48 Microsoft.Xna.Framework.Graphics.RenderTarget2D::GetTexture()
+6 System.Threading.Thread::SetProcessorAffinity(System.Int32[])

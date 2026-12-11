@@ -11,8 +11,9 @@
 # work_dir afterwards:
 #   game/        the extracted package, as it is
 #   assemblies/  DishwasherGame.dll and the runtime's assemblies, taken out of their XEX stubs
-#   content/     the package's Content tree with every XNB decompressed, the wave banks rebuilt (MS-ADPCM/PCM)
-#                and the trailer as .ogv next to the .wmv: what FNA loads
+#   title/       the folder the game runs from: every file of the package but the XEX files and the Xbox .NET
+#                runtime, with every XNB decompressed, the wave banks rebuilt (MS-ADPCM/PCM) and the trailer as .ogv
+#                next to the .wmv. The relinked game, FNA and Xna31Compat go next to it (docs/CONTINUE.md)
 #   reports/     audio report, API survey (refs.md, refs.json), effect dumps (fx/*.md)
 set -eu
 PKG="$1"; W="$2"; BASE="${3:-}"
@@ -39,23 +40,24 @@ EOF
 
 echo "== content"
 cc -O2 -o "$W/bin/xnb_unpack" "$T/xnb_unpack.c"
-rm -rf "$W/content"; mkdir -p "$W/content"
-(cd "$W/game" && find Content -type d) | while read -r d; do mkdir -p "$W/content/$d"; done
-(cd "$W/game" && find Content -type f) | while read -r f; do
+rm -rf "$W/title"; mkdir -p "$W/title"
+(cd "$W/game" && find . -type d ! -path './Runtime*') | while read -r d; do mkdir -p "$W/title/$d"; done
+(cd "$W/game" && find . -type f ! -path './Runtime/*' ! -name '*.xex') | while read -r f; do
   case "$f" in
-    *.xnb) "$W/bin/xnb_unpack" "$W/game/$f" "$W/content/$f" ;;
+    *.xnb) "$W/bin/xnb_unpack" "$W/game/$f" "$W/title/$f" ;;
     *.xwb) ;;
-    *) cp "$W/game/$f" "$W/content/$f" ;;
+    *) cp "$W/game/$f" "$W/title/$f" ;;
   esac
 done
+rmdir "$W/title/Runtime" 2>/dev/null || true
 S="$W/game/Content/sfx"
-python3 -I "$T/xwb_to_adpcm.py" "$W/content/Content/sfx" "$S"/*.xwb --report "$W/reports/audio.json" 2>&1 | grep -v monoton
+python3 -I "$T/xwb_to_adpcm.py" "$W/title/Content/sfx" "$S"/*.xwb --report "$W/reports/audio.json" 2>&1 | grep -v monoton
 GAIN=$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['gain_db'])" "$W/reports/audio.json")
 for b in "$S"/*.xwb; do
-  python3 -I "$T/xwb_verify.py" "$b" "$W/content/Content/sfx/$(basename "$b")" "$GAIN" 2>&1 | grep -v monoton
+  python3 -I "$T/xwb_verify.py" "$b" "$W/title/Content/sfx/$(basename "$b")" "$GAIN" 2>&1 | grep -v monoton
 done
 for v in "$W"/game/Content/vids/*.wmv; do
-  python3 -I "$T/wmv_to_ogv.py" "$v" "$W/content/Content/vids/$(basename "$v" .wmv).ogv"
+  python3 -I "$T/wmv_to_ogv.py" "$v" "$W/title/Content/vids/$(basename "$v" .wmv).ogv"
 done
 
 echo "== reports"
@@ -64,6 +66,6 @@ python3 -I "$T/cil_refs.py" "$W/assemblies/DishwasherGame.dll" --json "$W/report
   ${FNA:+--fna-src "$FNA"}
 if [ -n "$BASE" ]; then
   "$T/xenos_disasm/build.sh" "$BASE" "$W/bin/xenos_disasm"
-  python3 -I "$T/fx_dump.py" "$W/bin/xenos_disasm" "$W/reports/fx" "$W"/content/Content/fx/*.xnb
+  python3 -I "$T/fx_dump.py" "$W/bin/xenos_disasm" "$W/reports/fx" "$W"/title/Content/fx/*.xnb
 fi
 echo "done: $W"

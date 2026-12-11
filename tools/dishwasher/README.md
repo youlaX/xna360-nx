@@ -1,1 +1,1 @@
-Parts for The Dishwasher: Vampire Smile only (relink rules, stubs, effect HLSL). Empty so far: see docs/CONTINUE.md.
+Parts for The Dishwasher: Vampire Smile only. relink-expected.txt: the calls XnaRelink must rewrite in this game (see docs/CONTINUE.md).

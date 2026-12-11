@@ -15,7 +15,9 @@ Done, in a cloud workspace with no .NET:
   from XMA to MS-ADPCM or PCM and verified entry by entry.
 - API survey: the full list of XNA 3.1 calls that need a bridge, and the Xbox Live parts that need stubs.
 - All 17 effects disassembled, with their parameter registers.
-- `scripts/prepare.sh` redoes all of this from the package in one command.
+- `scripts/prepare.sh` redoes all of this from the package in one command, and builds the game folder (`title/`).
+- Written but not compiled: the compatibility layer (`Xna31Compat`), the relinker (`XnaRelink`) and the desktop
+  launcher (`XnaLauncher`), with the expected rewrite counts in `tools/dishwasher/relink-expected.txt`.
 
 Not started: everything that needs .NET, a Windows PC or a Switch.
 
@@ -49,27 +51,29 @@ Steps, in order:
 1. Prepare. Run scripts/prepare.sh <PACKAGE> <WORK_DIR> <BASE_DIR>, with FNA_SRC=<FNA_DIR>/src set. Check that its
    output matches docs/findings.md: 4 banks verified, no entry under 25 dB, the refs report, 17 effect dumps.
 
-2. Relink tool (tools/dishwasher/relink, C# with Mono.Cecil, general parts in tools/xna360). It reads
-   <WORK_DIR>/assemblies/DishwasherGame.dll and writes a copy that targets FNA and modern .NET:
-   a. Assembly references: Microsoft.Xna.Framework 3.1 and .Game 3.1 become FNA. mscorlib and System 3.5
-      (Compact Framework) become the modern framework.
-   b. Type moves: Microsoft.Xna.Framework.Graphics.Color becomes Microsoft.Xna.Framework.Color.
-   c. Each 3.1-only call in docs/findings.md becomes a call into a small compatibility assembly
-      (Xna31Compat.dll, general): SpriteBatch.Begin with SpriteBlendMode, Effect and EffectPass Begin/End,
-      SetRenderTarget(int, rt), the RenderTarget2D constructor, GetTexture, the storage calls, and
-      Thread.SetProcessorAffinity as a no-op.
-   d. GamerServices and Net go to a stub assembly. Start from what XnaToFna (0x0ade/XnaToFna) and FNA.NetStub
-      already do, and check whether they cover XNA 3.1. Behaviour: one local signed-in player per pad, the Guide
-      returns at once, the full game is unlocked (no trial), achievements are kept in a local file, there are no
-      online sessions or leaderboards, and local co-op works.
-   e. The build fails if an expected method or IL pattern is missing (terrabuilder-nx's rule). Count every
-      rewrite and print the counts; they must match the survey (90 + 27 Begin calls and so on).
+2. Build and run the relink. The code is written but has never been compiled (the workspace that wrote it had no
+   .NET). Fix compile errors first, keeping behaviour:
+   a. tools/xna360/Xna31Compat (dotnet build -c Release -p:FnaDll=<FNA.dll>): the bridge for XNA 3.1-only calls
+      (Bridge.cs), and offline GamerServices, Net and Storage with the exact signatures the game references.
+   b. tools/xna360/XnaRelink (dotnet build -c Release), then:
+      XnaRelink <WORK_DIR>/assemblies/DishwasherGame.dll <FNA.dll> <Xna31Compat.dll>
+                <WORK_DIR>/title/DishwasherGame.dll tools/dishwasher/relink-expected.txt
+      It writes nothing unless every count matches and every reference resolves. Each "unresolved" line is an API
+      gap: add it to Xna31Compat (a stub with the exact signature) or a rule in XnaRelink, and record it in the
+      notes. XnaToFna (0x0ade/XnaToFna) and FNA.NetStub are references for anything missed.
+   c. Copy FNA.dll, Xna31Compat.dll and FNA's native libraries (fnalibs) into <WORK_DIR>/title.
 
-3. Desktop prototype (Windows or Linux, .NET 8 SDK, FNA with its native libraries). A launcher project that loads
-   the relinked assembly with RootDirectory pointing at <WORK_DIR>/content and runs it. Goals in order: the title
-   screen, the menus with a pad, a level, the audio, a save and a reload. Write every crash and fix into the notes.
-   Use FNA's logging. Effects are not needed for the first boot. If an effect fails to load, make the compat layer
-   draw without it, and log that.
+3. Desktop prototype. Build tools/xna360/XnaLauncher into <WORK_DIR>/title and run it there, with
+   XNA31COMPAT_LOG=1. A crash is written to title/crash.txt. Goals, in order: the title screen, the menus with a
+   pad, a level, the audio, a save and a reload, then two players. Write every crash and its fix into the notes.
+   Effects are not needed for the first boot. If loading one fails, skip it in the compat layer and log it.
+   Check in particular:
+   - Sprite edges: XNA 3.1 AlphaBlend is mapped to BlendState.NonPremultiplied. If edges look dark or light, the
+     textures may be premultiplied after all; try BlendState.AlphaBlend.
+   - Local co-op runs through the offline NetworkSession (Net.cs): players 2-4 sign in when their pad connects.
+   - Saves: StorageDevice.OpenContainer(string, bool, out bool). The meaning of its two bools is inferred; check
+     that a save survives a restart.
+   - Text: YukiText*.resources through ResourceManager.CreateFileBasedResourceManager.
 
 4. Effects. For each of the 17, write HLSL from <WORK_DIR>/reports/fx/<name>.md, keeping the parameter names and
    registers. Literals are c252-c255. The effect is drawn by SpriteBatch with s0 as the sprite texture. Compile
