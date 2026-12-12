@@ -198,6 +198,16 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   ICU data. Copied from terrabuilder-nx (provenance in each file's header): compile_aot.py, prepare_aot/, and
   main.c by script; everything else is used from a checkout.
 
+- 2026-12-12: **first hardware run.** The NRO boots to the title screen on the Switch (OpenGL on nouveau, Mesa
+  20.1; 4 controllers found with the Switch mapping). The first button press closed it: the game opens its storage
+  then, and `Directory.CreateDirectory("sdmc:/switch/dishwasher-nx/save")` hit a runtime assert
+  (`PathInternal.IsDirectorySeparator(fullPath[0])`): the libnx runtime accepts device paths for files, but
+  CreateDirectory wants a full path starting with '/'. A rooted "/switch/..." is not an option, because the cwd
+  stays romfs:/ for the game's relative reads. Fix: `Xna31Compat.Paths.EnsureDirectory` makes folders under a
+  device path with libSystem.Native's `SystemNative_MkDir` (which mono-nx's shim provides), one level at a time.
+  It was checked on Linux with a relative `sdmc:` folder: it creates the nested folders, reports "created"
+  correctly, and the save file writes. NRO rebuilt: SHA-256 a3fe5644...
+
 ## What is next
 
 Step 7, on hardware (docs/CONTINUE.md), and step 5, the audio level (still -4.67 dB).

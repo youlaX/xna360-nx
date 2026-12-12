@@ -1,6 +1,7 @@
 // XNA 3.1 storage, in the shape the game calls (StorageDevice.OpenContainer(string, bool, out bool) is the Xbox Live
 // Arcade XNA's form). Saves go to one folder per container under the save root.
 // Save root: XNA31COMPAT_SAVE_DIR, else sdmc:/switch/<title>/save on the Switch, else LocalApplicationData/<title>.
+// Folders under a device path (sdmc:/...) are made with mkdir: see Paths.EnsureDirectory.
 using System;
 using System.IO;
 
@@ -19,8 +20,7 @@ namespace Microsoft.Xna.Framework.Storage
 		public StorageContainer OpenContainer(string titleName, bool createIfMissing, out bool created)
 		{
 			string path = System.IO.Path.Combine(Xna31Compat.Paths.SaveRoot, titleName);
-			created = !Directory.Exists(path);
-			Directory.CreateDirectory(path);
+			created = Xna31Compat.Paths.EnsureDirectory(path);
 			return new StorageContainer(path);
 		}
 	}
@@ -63,10 +63,37 @@ namespace Xna31Compat
 						: System.IO.Path.Combine(Environment.GetFolderPath(
 							Environment.SpecialFolder.LocalApplicationData), Title, "save");
 				}
-				Directory.CreateDirectory(dir);
+				EnsureDirectory(dir);
 				return dir;
 			}
 		}
+
+		/// <summary>Creates a folder and its parents; true if the folder did not exist before. Switch paths carry a
+		/// device ("sdmc:/..."): .NET's Directory.CreateDirectory asserts that a full path starts with '/', so those
+		/// are made with the runtime's own mkdir (libSystem.Native, which mono-nx provides), one level at a time.</summary>
+		public static bool EnsureDirectory(string path)
+		{
+			int colon = path.IndexOf(":/", StringComparison.Ordinal);
+			if (colon <= 0 || path.IndexOf('/') < colon)
+			{
+				bool existed = Directory.Exists(path);
+				Directory.CreateDirectory(path);
+				return !existed;
+			}
+			string device = path.Substring(0, colon + 2);
+			string[] parts = path.Substring(colon + 2).Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+			string current = device;
+			bool createdLast = false;
+			foreach (string part in parts)
+			{
+				current = current.EndsWith("/") ? current + part : current + "/" + part;
+				createdLast = MkDir(current, 0x1FF) == 0;       // -1 with EEXIST when it is there already
+			}
+			return createdLast;
+		}
+
+		[System.Runtime.InteropServices.DllImport("libSystem.Native", EntryPoint = "SystemNative_MkDir")]
+		static extern int MkDir([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int mode);
 	}
 
 	/// <summary>An IAsyncResult that is complete when made. Its callback runs at once, inside the Begin call.</summary>
