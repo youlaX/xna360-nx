@@ -159,8 +159,8 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   with the same stack, for newobj and in-place calls alike. Result: 0 unresolved, DishwasherGame.dll written.
 - 2026-12-12: **FNA.** FNA ee5f78d (26.12) built for net9.0. The toolchain's Switch FNA3D and FAudio are pinned
   commits, not releases; every FNA3D (79) and FAudio (157) entry point FNA imports is exported by them, so this FNA
-  pairs with them. Switch changes in source (`tools/dishwasher/nx/fna-switch.patch`, after terrabuilder-nx's
-  FnaPatches): title root from `FNA_NX_TITLE_LOCATION`, a bound render target is unbound on dispose instead of
+  pairs with them. Switch changes in source (`tools/dishwasher/nx/fna-switch.patch`, written for this port after
+  the behaviour of terrabuilder-nx's FnaPatches): title root from `FNA_NX_TITLE_LOCATION`, a bound render target is unbound on dispose instead of
   throwing, one FAudio device for XACT and SoundEffect when `FNA_SHARED_AUDIO=1`, SuppressGCTransition on the 16 hot
   FNA3D calls. Terrabuilder's input latch hooks are left out (Terraria-specific); the Switch controller mapping comes
   from its gamecontrollerdb.txt in RomFS, which FNA loads itself.
@@ -195,8 +195,9 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   PrepareAot are terrabuilder-nx's with the module list as arguments; the game's assembly name is `game`. LLVM for
   the game and FNA. Link: terrabuilder-nx's link_nro.py, then elf2nro again with the game's own icon. Result:
   `dishwasher-nx.nro`, 613,066,996 bytes, SHA-256 1867c4b9..., in `sdcard/` with `mono/dishwasher-nx.ini` and the
-  ICU data. Copied from terrabuilder-nx (provenance in each file's header): compile_aot.py, prepare_aot/, and
-  main.c by script; everything else is used from a checkout.
+  ICU data. From terrabuilder-nx, edited at build time from the user's checkout (it publishes no license for its
+  own code, so this repository carries only the edits): main.c (make_main.py) and the AOT scripts (make_aot.py,
+  since 2026-12-12; they were copies before); everything else is used from the checkout as it is.
 
 - 2026-12-12: **first hardware run.** The NRO boots to the title screen on the Switch (OpenGL on nouveau, Mesa
   20.1; 4 controllers found with the Switch mapping). The first button press closed it: the game opens its storage

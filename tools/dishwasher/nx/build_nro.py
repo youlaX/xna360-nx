@@ -24,7 +24,7 @@ Stages (each in the build image, with the work directory at /build, terrabuilder
   1. RomFS: the game folder without desktop files, the .NET 9 framework, CoreLib, the controller database.
   2. Native: Theorafile for AArch64 (the trailer), its dlopen shim, and the launcher objects with Theorafile added
      to mono-nx's library table.
-  3. AOT: DishwasherGame, FNA and Xna31Compat through mono-aot-cross (LLVM for the game and FNA).
+  3. AOT: the modules through mono-aot-cross, with terrabuilder-nx's compile script (make_aot.py).
   4. Link: terrabuilder-nx's link_nro.py with the Dishwasher main.c, then elf2nro again with the game's icon.
 Output: <out>/sdcard/switch/dishwasher-nx.nro, the only file to copy to the SD card: the launcher's config and the ICU
 data are inside it (romfs:/mono/), and its log goes to sd:/switch/dishwasher-nx-log.txt.
@@ -280,7 +280,9 @@ def stage_aot(args):
     if aot.exists():
         shutil.rmtree(aot)
     aot.mkdir()
-    cmd = ["/dw/tools/dishwasher/nx/compile_aot.py", "--game-dir", "/build/romfs", "--output-dir", "/build/aot",
+    # terrabuilder-nx's AOT scripts with this port's edits, generated from its checkout (make_aot.py)
+    subprocess.run([sys.executable, str(HERE / "make_aot.py"), str(args.terrabuilder), str(args.work / "aot-tools")], check=True)
+    cmd = ["/build/aot-tools/compile_aot.py", "--game-dir", "/build/romfs", "--output-dir", "/build/aot",
            "--corelib-dir", "/toolchain/runtime/corelib", "--runtime-dir", "/toolchain/runtime/framework",
            "--cross-compiler", "/mono-nx/dotnet_runtime/artifacts/bin/mono/linux.x64.Debug/cross/linux-x64/libnx-arm64/mono-aot-cross",
            "--llvm-compiler-dir", "/toolchain/aot-compiler", "--cecil-path", "/toolchain/cecil/Mono.Cecil.dll",
