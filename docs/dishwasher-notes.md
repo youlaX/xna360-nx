@@ -227,7 +227,33 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   of game code can ship). To plan once the prototype plays well: the on-device XMA decoder, the conversion time,
   and the interpreter's speed.
 
+- 2026-12-12: **the release: a game-free NRO (bring your own game).** `scripts/build_release.sh`, build_nro.py
+  `--variant byo`. The NRO holds FNA, Xna31Compat, DishwasherNx, Mono.Cecil (all AOT; LLVM for FNA and DishwasherNx),
+  the .NET framework, terrabuilder-nx's controller mapping, and a native helper (`tools/dishwasher/nx/native`):
+  FFmpeg 7 (devkitPro switch-ffmpeg: xma2, wmv3, wmav2, asf), libtheoraenc/libvorbisenc/libogg, ReXGlue's Xenos
+  disassembler (BSD-3, from Xenia) compiled for AArch64, and file helpers. No game file and no string from the
+  game's code are in it (checked: RomFS listing, `strings` on the ELF). Its icon is our own (make_icon.py).
+  The player copies their package anywhere under sd:/switch/dishwasher-nx/. On the first start DishwasherNx
+  (tools/dishwasher/DishwasherNx) prepares it into sd:/switch/dishwasher-nx/game/ on a libnx text screen: STFS
+  extraction, the XEX stub decrypted (AES in C#: the Switch runtime has no native crypto) and the assembly cut
+  out, the relink (Relinker.cs, shared with XnaRelink), the 17 effects ported (C# ports of fx360/fx_port/
+  xenos_to_ps3; the disassembly from the native helper), the 4 banks rebuilt (XMA decoded by FFmpeg; FFmpeg's
+  MS-ADPCM encoder ported to C#, since devkitPro's FFmpeg has no encoder; the same 25 dB rule), the trailer
+  converted to Ogg Theora/Vorbis in C. Game XNBs stay compressed: FNA reads LZX itself. Then it asks hbloader to
+  start the NRO again (envSetNextLoad, the NRO's path from argv[0] as DWNX_NRO), and later starts go straight to
+  the game: the relinked assembly is loaded from the SD card and runs in Mono's interpreter (nothing compiled from
+  the game can ship).
+  Checks on the desktop, against prepare.sh's outputs from the same package: the extracted assembly, all 17
+  effects, all 4 banks and the relinked DLL are byte-identical; the trailer converts; the whole preparation takes
+  16 s on the PC (a few minutes expected on the Switch). Played from the prepared folder (a Switch-style relative
+  `sdmc:` folder, compressed XNBs): title, menus, a level. Found and fixed on the way: FFmpeg took `sdmc:/...` for a
+  protocol (now `file:`); the desktop resolver loaded FNA twice. Not yet run on hardware: the text screen, the
+  relaunch, the preparation's speed and memory on the Switch, and the interpreter's frame rate in play.
+- 2026-12-12: the personal full-game build is kept (build_nro.py `--variant full`, never to be shared). Both NROs
+  now name "youla" as their author.
+
 ## What is next
 
-Step 7 on hardware (sound after the wrap fix, then levels and co-op); step 5, the audio level (still -4.67 dB);
-then the release shape above: a game-free NRO that prepares the player's package from the SD card.
+The release on hardware: the first start (text screen, preparation time, relaunch), then play speed in Mono's
+interpreter compared with the full build. Then step 5 (audio level, still -4.67 dB) and the parked Switch button
+labels.

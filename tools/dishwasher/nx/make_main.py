@@ -1,6 +1,6 @@
 """Writes the Dishwasher launcher main.c from terrabuilder-nx's native/interpreter/source/main.c.
 
-Usage: python3 make_main.py <terrabuilder-nx checkout> <out main.c>
+Usage: python3 make_main.py <terrabuilder-nx checkout> <out main.c> [full|byo]
 
 Changes, each asserted so a changed upstream file fails loudly:
   - its own config file (sd:/mono/dishwasher-nx.ini), so a Terraria build's /mono/config.ini is left alone;
@@ -8,10 +8,16 @@ Changes, each asserted so a changed upstream file fails loudly:
   - the working folder stays romfs:/ while the game runs: the game opens maps/, chars/ and scene/ relative to it;
   - saves go to sdmc:/switch/dishwasher-nx/save (Xna31Compat's XNA31COMPAT_SAVE_DIR);
   - FNA shares one FAudio device between SoundEffect and XACT (FNA_SHARED_AUDIO, fna-switch.patch).
+byo (the game-free NRO): the entry assembly is DishwasherNx.dll, which prepares the player's own package on the SD
+card and then runs the game from there (tools/dishwasher/DishwasherNx); DWNX_NRO tells it this NRO's path, so it
+can have hbloader start it again after the preparation.
 """
 import sys
 
 src, out = sys.argv[1] + '/native/interpreter/source/main.c', sys.argv[2]
+variant = sys.argv[3] if len(sys.argv) > 3 else 'full'
+assert variant in ('full', 'byo'), variant
+entry = 'DishwasherGame.dll' if variant == 'full' else 'DishwasherNx.dll'
 s = open(src).read()
 
 
@@ -37,7 +43,12 @@ edit('''    setenv("XDG_DATA_HOME", "/switch/terraria", 1);
     // One FAudio device for XACT and SoundEffect/video audio (fna-switch.patch)
     setenv("FNA_SHARED_AUDIO", "1", 1);''')
 edit('char *launch_dll = io_strdup(argc > 1 ? argv[1] : g_config.default_assembly);',
-     'char *launch_dll = io_strdup("DishwasherGame.dll");')
+     'char *launch_dll = io_strdup("%s");' % entry)
+if variant == 'byo':
+    edit('    setenv("FNA_SHARED_AUDIO", "1", 1);',
+         '    setenv("FNA_SHARED_AUDIO", "1", 1);\n'
+         '    // DishwasherNx: this NRO\'s path, to start it again after preparing the player\'s package\n'
+         '    if (argc > 0 && argv[0]) setenv("DWNX_NRO", argv[0], 1);')
 edit('io_debugf("NX_AOT Terraria entrypoint resolved to native code");',
      'io_debugf("NX_AOT DishwasherGame entrypoint resolved to native code");')
 edit('''    if (chdir("sdmc:/") != 0)
