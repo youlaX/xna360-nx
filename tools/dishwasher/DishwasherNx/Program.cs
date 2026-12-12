@@ -121,7 +121,7 @@ namespace DishwasherNx
 			{
 				Say("\nPreparation failed:\n" + e.Message);
 				Console.Error.WriteLine(e);
-				Say("\nThe details are in sd:/mono/dishwasher-nx-log.txt. Press + to exit.");
+				Say("\nThe details are in sd:/switch/dishwasher-nx-log.txt. Press + to exit.");
 				while (Native.dwnx_console_wait_plus() != 0) System.Threading.Thread.Sleep(16);
 				Native.dwnx_console_exit();
 				return false;

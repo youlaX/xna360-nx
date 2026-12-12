@@ -26,7 +26,8 @@ Stages (each in the build image, with the work directory at /build, terrabuilder
      to mono-nx's library table.
   3. AOT: DishwasherGame, FNA and Xna31Compat through mono-aot-cross (LLVM for the game and FNA).
   4. Link: terrabuilder-nx's link_nro.py with the Dishwasher main.c, then elf2nro again with the game's icon.
-Output: <out>/sdcard/ to copy to the SD card root (switch/dishwasher-nx.nro, mono/dishwasher-nx.ini, mono/etc/ICU).
+Output: <out>/sdcard/switch/dishwasher-nx.nro, the only file to copy to the SD card: the launcher's config and the ICU
+data are inside it (romfs:/mono/), and its log goes to sd:/switch/dishwasher-nx-log.txt.
 """
 import argparse
 import hashlib
@@ -66,6 +67,21 @@ LINK_WRAPS = [
     "SDL_CloseAudioDevice", "nwindowDequeueBuffer", "nwindowQueueBuffer", "nwindowSetSwapInterval",
     "nwindowConfigureBuffer",
 ]
+
+
+CONFIG_INI = """[mono]
+logging = true
+runtime_logging = false
+icu = romfs:/mono/etc/icudt77l.dat
+assembly_dir = "romfs:/mono/lib_net9.0;romfs:/"
+config_dir = romfs:/mono/etc
+default_assembly = DishwasherGame.dll
+
+[nx]
+file_io_redirect = sdmc:/switch/dishwasher-nx-log.txt
+exit_process_on_end = true
+force_full_application = true
+"""
 
 
 def sha256(path):
@@ -124,6 +140,10 @@ def stage_romfs(args):
     for dll in sorted((args.toolchain / "facades").glob("*.dll")):       # mscorlib etc. must shadow the closure
         shutil.copy2(dll, romfs / dll.name)
     (romfs / "mono/lib_net9.0").mkdir(parents=True)
+    # the launcher's config and the ICU data, read from RomFS before Mono starts (make_main.py)
+    (romfs / "mono/etc").mkdir(parents=True)
+    (romfs / "mono/dishwasher-nx.ini").write_text(CONFIG_INI)
+    shutil.copy2(args.toolchain / ICU, romfs / "mono/etc" / Path(ICU).name)
     shutil.copy2(args.toolchain / "runtime/corelib/System.Private.CoreLib.dll", romfs / "mono/lib_net9.0")
     shutil.copy2(args.terrabuilder / "native/gamecontrollerdb.txt", romfs / "gamecontrollerdb.txt")
     n = sum(1 for p in romfs.rglob("*") if p.is_file())
@@ -303,23 +323,8 @@ def package(args):
     if sd.exists():
         shutil.rmtree(sd)
     (sd / "switch").mkdir(parents=True)
-    (sd / "mono/etc").mkdir(parents=True)
     nro = sd / "switch/dishwasher-nx.nro"
     shutil.copy2(args.work / "link/dishwasher-nx.nro", nro)
-    (sd / "mono/dishwasher-nx.ini").write_text("""[mono]
-logging = true
-runtime_logging = false
-icu = /mono/etc/icudt77l.dat
-assembly_dir = "/mono/lib_net9.0;/mono/framework_net9.0;/"
-config_dir = /mono/etc
-default_assembly = DishwasherGame.dll
-
-[nx]
-file_io_redirect = /mono/dishwasher-nx-log.txt
-exit_process_on_end = true
-force_full_application = true
-""")
-    shutil.copy2(args.toolchain / ICU, sd / "mono/etc" / Path(ICU).name)
     receipt = {"nro": str(nro), "nro_sha256": sha256(nro), "nro_bytes": nro.stat().st_size,
                "variant": args.variant,
                "assemblies": {m: sha256(args.work / "romfs" / m) for m in VARIANTS[args.variant]["modules"]},

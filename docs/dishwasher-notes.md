@@ -252,6 +252,13 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
 - 2026-12-12: the personal full-game build is kept (build_nro.py `--variant full`, never to be shared). Both NROs
   now name "youla" as their author.
 
+- 2026-12-12: **one file on the SD card.** The launcher now mounts RomFS at the start of main() and reads its
+  config (romfs:/mono/dishwasher-nx.ini) and the ICU data (romfs:/mono/etc/icudt77l.dat) from it, with
+  device-absolute paths so the default device stays the SD card; the embedded-BCL mount later is skipped
+  (make_main.py). The log moved to sd:/switch/dishwasher-nx-log.txt (a folder that always exists; the launcher
+  stops if it cannot open its log). Both variants: only switch/dishwasher-nx.nro is copied now. NROs: release
+  f2970864..., personal 0fff9eec...
+
 ## What is next
 
 The release on hardware: the first start (text screen, preparation time, relaunch), then play speed in Mono's

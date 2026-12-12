@@ -3,7 +3,8 @@
 Usage: python3 make_main.py <terrabuilder-nx checkout> <out main.c> [full|byo]
 
 Changes, each asserted so a changed upstream file fails loudly:
-  - its own config file (sd:/mono/dishwasher-nx.ini), so a Terraria build's /mono/config.ini is left alone;
+  - everything inside the NRO: RomFS is mounted first, and the config (romfs:/mono/dishwasher-nx.ini) and the ICU
+    data come from it, so only the .nro goes on the SD card (the log: sd:/switch/dishwasher-nx-log.txt);
   - the entry assembly is DishwasherGame.dll;
   - the working folder stays romfs:/ while the game runs: the game opens maps/, chars/ and scene/ relative to it;
   - saves go to sdmc:/switch/dishwasher-nx/save (Xna31Compat's XNA31COMPAT_SAVE_DIR);
@@ -27,8 +28,15 @@ def edit(old, new):
     s = s.replace(old, new)
 
 
-edit('#include "nx_runtime_config.h"', '#include "nx_runtime_config.h"\n#define DW_CONFIG_INI_PATH "/mono/dishwasher-nx.ini"')
+edit('#include "nx_runtime_config.h"', '#include "nx_runtime_config.h"\n#define DW_CONFIG_INI_PATH "romfs:/mono/dishwasher-nx.ini"')
 edit('application_initialize(CONFIG_INI_PATH)', 'application_initialize(DW_CONFIG_INI_PATH)')
+# RomFS first: the config and the ICU data are inside the NRO (device-absolute romfs:/ paths, the default device
+# stays the SD card); the embedded-BCL mount later is then already done.
+edit('    if (!application_initialize(DW_CONFIG_INI_PATH))',
+     '    if (R_FAILED(romfsInit()))\n    {\n        fatal_error("Failed to mount the NRO\'s RomFS\\n");\n        return 1;\n    }\n'
+     '    if (!application_initialize(DW_CONFIG_INI_PATH))')
+edit('    Result bcl_romfs_result = romfsInit();',
+     '    Result bcl_romfs_result = 0; /* dishwasher-nx: mounted at the start of main() */')
 edit('"NX_CONFIG file=%s logging=%d runtime_logging=%d", CONFIG_INI_PATH,',
      '"NX_CONFIG file=%s logging=%d runtime_logging=%d", DW_CONFIG_INI_PATH,')
 edit('''    setenv("XDG_DATA_HOME", "/switch/terraria", 1);
