@@ -1,0 +1,12 @@
+{
+  "id": "mygame-nx",
+  "name": "My Game",
+  "titleId": "00000000",
+  "contentType": "000D0000",
+  "xex": "game.exe.xex",
+  "assembly": "MyGame",
+  "assemblyName": "MyGame",
+  "audioGainDb": "auto",
+  "author": "",
+  "version": "0.1.0"
+}

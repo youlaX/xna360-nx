@@ -1,0 +1,13 @@
+{
+  "id": "dishwasher-nx",
+  "name": "The Dishwasher: Vampire Smile",
+  "titleId": "58410A21",
+  "contentType": "000D0000",
+  "xex": "game.exe.xex",
+  "assembly": "DishwasherGame",
+  "assemblyName": "game",
+  "audioGainDb": -4.673305358012142,
+  "effectDirs": ["Content/fx/"],
+  "author": "youla",
+  "version": "0.1.0"
+}
