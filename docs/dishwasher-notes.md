@@ -208,6 +208,26 @@ commands and GenerateTrampoline as "TODO: JIT". Code made at run time has nothin
   It was checked on Linux with a relative `sdmc:` folder: it creates the nested folders, reports "created"
   correctly, and the save file writes. NRO rebuilt: SHA-256 a3fe5644...
 
+- 2026-12-12: **sound crackled on hardware.** Cause: terrabuilder-nx's nx_audio.o was linked but inactive. It only
+  takes over through link wraps (`--wrap=SDL_OpenAudioDevice,SDL_SetThreadPriority,audrenWaitFrame,...`), which
+  terrabuilder passes for release builds (BEHAVIOR_WRAPS) and build_nro.py did not. Without them SDL's mixer and
+  FACT's thread run at the game thread's priority on core 0, which Horizon does not time-slice, so audio
+  underruns. build_nro.py now passes the same 11 wraps (audio threads moved to core 2 above the game, a 1024-sample
+  buffer, frame pacing, text input); `__wrap_SDL_OpenAudioDevice` and the others are confirmed in the ELF. NRO
+  SHA-256 2d4ef6c3... To check on hardware.
+- 2026-12-12: **Switch button labels, parked at the user's request.** On the Switch, SDL maps the face buttons by
+  position (the log: `a:b1,b:b0,x:b3,y:b2`), so the game's "A" is the bottom button, labelled B. Ready but switched
+  off: FNA swaps A/B and X/Y when `FNA_NX_LABEL_BUTTONS=1` (fna-switch.patch; the launcher does not set it), and
+  `tools/dishwasher/switch_glyphs.py` redraws the prompts in sprites.xnb in Switch style (dark buttons with the
+  game's own letters, L R ZL ZR, - and +). The controls diagram (gfx/controller.xnb, an Xbox 360 pad drawing) is
+  not done.
+- 2026-12-12: **the release shape, decided by the user: the game file on the SD card.** The final NRO carries
+  nothing from the game. The player puts their own package on the SD card, and the NRO prepares it on first run
+  (STFS, XEX, XNB, XMA to ADPCM, the effect port, the relink) and runs the game's code in Mono's interpreter (no AOT
+  of game code can ship). To plan once the prototype plays well: the on-device XMA decoder, the conversion time,
+  and the interpreter's speed.
+
 ## What is next
 
-Step 7, on hardware (docs/CONTINUE.md), and step 5, the audio level (still -4.67 dB).
+Step 7 on hardware (sound after the wrap fix, then levels and co-op); step 5, the audio level (still -4.67 dB);
+then the release shape above: a game-free NRO that prepares the player's package from the SD card.
