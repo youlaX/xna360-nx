@@ -40,6 +40,15 @@ ICU = "sdk/icu/libnx/share/icu/77.1/icudt77l.dat"
 TITLE = "The Dishwasher: Vampire Smile"
 AUTHOR = "Ska Studios (dishwasher-nx port)"
 VERSION = "0.1.0"
+# terrabuilder-nx's release link wraps (terrabuilder_pkg/cli.py BEHAVIOR_WRAPS). They switch on nx_audio.o (audio
+# threads on their own core above the game, a 1024-sample buffer: without them the mixer starves and the sound
+# crackles), nx_gpu_timing.o's frame pacing and nx_input.o's text input.
+LINK_WRAPS = [
+    "SDL_StartTextInput", "SDL_StopTextInput",
+    "SDL_SetThreadPriority", "SDL_OpenAudioDevice", "audrenWaitFrame", "SDL_PauseAudioDevice",
+    "SDL_CloseAudioDevice", "nwindowDequeueBuffer", "nwindowQueueBuffer", "nwindowSetSwapInterval",
+    "nwindowConfigureBuffer",
+]
 
 
 def sha256(path):
@@ -201,7 +210,8 @@ def stage_link(args):
                      "--romfs", "/build/romfs", "--launcher", "/build/native", "--out", "/build/link",
                      "--main-source", "/build/native/dishwasher/source/main.c",
                      "--link-arguments", "/build/native/link-arguments.json",
-                     "--title", TITLE, "--author", AUTHOR, "--version", VERSION], entry="/usr/bin/python3")
+                     "--title", TITLE, "--author", AUTHOR, "--version", VERSION,
+                     *(f"--wrap={w}" for w in LINK_WRAPS)], entry="/usr/bin/python3")
     # the game's own icon (from the player's package), as elf2nro wants it: 256x256 JPEG
     icon = args.title / "GameIcon.png"
     if icon.is_file():

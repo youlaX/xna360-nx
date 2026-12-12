@@ -57,7 +57,7 @@ index 82ef149..61865ae 100644
  
  					IsDisposed = true;
 diff --git a/src/FNAPlatform/SDL2_FNAPlatform.cs b/src/FNAPlatform/SDL2_FNAPlatform.cs
-index 93a9284..35d00f0 100644
+index 93a9284..3536078 100644
 --- a/src/FNAPlatform/SDL2_FNAPlatform.cs
 +++ b/src/FNAPlatform/SDL2_FNAPlatform.cs
 @@ -1480,6 +1480,12 @@ namespace Microsoft.Xna.Framework
@@ -73,6 +73,36 @@ index 93a9284..35d00f0 100644
  			if (Environment.GetEnvironmentVariable("FNA_SDL_FORCE_BASE_PATH") != "1")
  			{
  				// If your platform uses a CLR, you want to be in this list!
+@@ -1819,6 +1825,9 @@ namespace Microsoft.Xna.Framework
+ 			return INTERNAL_capabilities[index];
+ 		}
+ 
++		private static readonly bool nxLabelButtons =
++			Environment.GetEnvironmentVariable("FNA_NX_LABEL_BUTTONS") == "1";
++
+ 		public static GamePadState GetGamePadState(int index, GamePadDeadZone deadZoneMode)
+ 		{
+ 			IntPtr device = INTERNAL_devices[index];
+@@ -1877,6 +1886,19 @@ namespace Microsoft.Xna.Framework
+ 			{
+ 				gc_buttonState |= Buttons.Y;
+ 			}
++			/* dishwasher-nx: on the Switch SDL maps the face buttons by position (Xbox A = the bottom button,
++			 * labelled B). FNA_NX_LABEL_BUTTONS=1 swaps A/B and X/Y so each game action follows the letter
++			 * printed on the Switch button.
++			 */
++			if (nxLabelButtons)
++			{
++				Buttons face = gc_buttonState & (Buttons.A | Buttons.B | Buttons.X | Buttons.Y);
++				gc_buttonState &= ~(Buttons.A | Buttons.B | Buttons.X | Buttons.Y);
++				if ((face & Buttons.A) != 0) gc_buttonState |= Buttons.B;
++				if ((face & Buttons.B) != 0) gc_buttonState |= Buttons.A;
++				if ((face & Buttons.X) != 0) gc_buttonState |= Buttons.Y;
++				if ((face & Buttons.Y) != 0) gc_buttonState |= Buttons.X;
++			}
+ 			if (SDL.SDL_GameControllerGetButton(device, SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_BACK) != 0)
+ 			{
+ 				gc_buttonState |= Buttons.Back;
 diff --git a/src/Graphics/FNA3D.cs b/src/Graphics/FNA3D.cs
 index c7459b4..d68ecf5 100644
 --- a/src/Graphics/FNA3D.cs
